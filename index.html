@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>弟弟 · DiDi</title>
+<style>
+/* ═════════════════════════════════════════
+   RESET & ROOT
+══════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --sage:  #a8b5a2;
+  --blush: #c9a99a;
+  --mist:  #b2bec3;
+  --sand:  #d4c5b0;
+  --dusk:  #9ba8b0;
+  --cream: #f0ede8;
+  --fog:   #cdd0d4;
+  --rose:  #c4a0a0;
+  --stone: #8c9196;
+  --ink:   #1a1c1e;
+  --mono: 'Courier New',Courier,'Lucida Console',monospace;
+}
+
+html{
+  scroll-snap-type:y mandatory;
+  overflow-y:scroll;
+  overflow-x:hidden;
+  height:100%;
+}
+body{
+  font-family:var(--mono);
+  background:var(--ink);
+  color:var(--cream);
+  height:100%;
+}
+
+/* ═════════════════════════════════════════
+   LOADING
+══════════════════════════════════════════ */
+#loading{
+  position:fixed;inset:0;z-index:9999;
+  background:var(--ink);
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  gap:20px;
+  transition:opacity .8s ease;
+}
+#loading.out{opacity:0;pointer-events:none}
+.ld-text{
+  font-size:11px;letter-spacing:.35em;
+  text-transform:uppercase;color:var(--sage);
+}
+.ld-track{
+  width:140px;height:1px;
+  background:rgba(240,237,232,.1);overflow:hidden;
+}
+.ld-bar{
+  height:100%;width:0%;
+  background:linear-gradient(90deg,var(--sage),var(--blush));
+  transition:width .08s linear;
+}
+
+/* ═════════════════════════════════════════
+   SCROLL PROGRESS LINE
+══════════════════════════════════════════ */
+#prog{
+  position:fixed;top:0;left:0;
+  height:1px;width:0;
+  background:linear-gradient(90deg,var(--sage),var(--blush),var(--sand));
+  z-index:200;
+  transition:width .3s ease;
+}
+
+/* ═════════════════════════════════════════
+   VIDEO BACKGROUND
+══════════════════════════════════════════ */
+#vbg{
+  position:fixed;inset:0;z-index:0;
+  background:var(--ink);overflow:hidden;
+}
+#vbg video{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  object-fit:cover;
+  opacity:0;
+  transition:opacity 1.3s cubic-bezier(.4,0,.2,1);
+  will-change:opacity;
+}
+#vbg video.on{opacity:1}
+
+/* LEFT–RIGHT GRADIENT OVERLAY (behind text) */
+#vbg::before{
+  content:'';position:absolute;inset:0;z-index:2;
+  background:linear-gradient(to right,
+    rgba(26,28,30,.72) 0%,
+    rgba(26,28,30,.38) 38%,
+    rgba(26,28,30,.10) 62%,
+    transparent 100%
+  );
+  pointer-events:none;
+}
+
+/* SOFT VIGNETTE (kept for extra readability) */
+#vbg::after{
+  content:'';position:absolute;inset:0;z-index:3;
+  background:
+    radial-gradient(ellipse at 30% 50%, transparent 20%, rgba(26,28,30,.35) 100%),
+    linear-gradient(to bottom, rgba(26,28,30,.22) 0%, transparent 16%, transparent 82%, rgba(26,28,30,.40) 100%);
+  pointer-events:none;
+}
+
+/* ═════════════════════════════════════════
+   PARTICLES
+══════════════════════════════════════════ */
+#ptcl{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.pt{
+  position:absolute;border-radius:50%;
+  animation:rise linear infinite;
+}
+@keyframes rise{
+  0%  {transform:translateY(105vh) scale(0);opacity:0}
+  8%  {opacity:.14}
+  90% {opacity:.08}
+  100%{transform:translateY(-8vh) scale(1);opacity:0}
+}
+
+/* ═════════════════════════════════════════
+   SECTIONS  (text pushed left, larger fonts)
+══════════════════════════════════════════ */
+.sec{
+  position:relative;z-index:5;
+  width:100vw;height:100vh;
+  scroll-snap-align:start;
+  scroll-snap-stop:always;
+  display:flex;
+  align-items:center;
+  /* push content to the left third */
+  justify-content:flex-start;
+  padding:80px 140px 80px 108px;
+}
+
+/* content card */
+.cx{
+  max-width:560px;width:100%;
+  opacity:0;transform:translateY(36px);
+  transition:opacity .9s cubic-bezier(.4,0,.2,1),
+             transform .9s cubic-bezier(.4,0,.2,1);
+}
+.cx.vis{opacity:1;transform:translateY(0)}
+
+/* ── typography (slightly larger) ── */
+.lbl{
+  font-size:11px;letter-spacing:.30em;
+  text-transform:uppercase;color:var(--sage);
+  margin-bottom:28px;opacity:.8;
+}
+.hed{
+  font-size:clamp(30px,4.2vw,54px);
+  font-weight:400;line-height:1.28;
+  color:var(--cream);margin-bottom:40px;
+  letter-spacing:.03em;
+}
+.hed .tw{
+  display:inline;
+  border-right:2px solid var(--blush);
+}
+.bd{
+  font-size:clamp(14px,1.45vw,17px);
+  line-height:2.35;
+  color:rgba(240,237,232,.76);
+  letter-spacing:.05em;
+}
+.bd p{margin-bottom:1.6em}
+.bd p:last-child{margin-bottom:0}
+.em{color:var(--blush)}
+.em2{color:var(--sand)}
+
+/* big-number highlight */
+.big-num{
+  font-size:1.4em;color:var(--sand);
+  letter-spacing:.04em;
+}
+
+/* typewriter character spans (injected by JS) */
+.cw{opacity:0;transition:opacity .05s linear}
+.tw-cursor::after{
+  content:'';
+  display:inline-block;
+  width:2px;height:1em;
+  background:var(--blush);
+  margin-left:1px;
+  vertical-align:text-bottom;
+  animation:blink .7s step-end infinite;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* ═════════════════════════════════════════
+   TIMELINE NAV
+══════════════════════════════════════════ */
+#tnav{
+  position:fixed;right:34px;top:50%;
+  transform:translateY(-50%);
+  z-index:100;
+  display:flex;flex-direction:column;
+  align-items:flex-end;gap:18px;
+}
+.ni{
+  display:flex;align-items:center;
+  gap:9px;cursor:pointer;
+}
+.ni-lbl{
+  font-size:10px;letter-spacing:.13em;
+  color:var(--cream);white-space:nowrap;
+  opacity:0;transform:translateX(8px);
+  transition:opacity .22s ease,transform .22s ease;
+  pointer-events:none;
+}
+.ni:hover .ni-lbl,
+.ni.cur  .ni-lbl{opacity:.8;transform:translateX(0)}
+.ni-dot{
+  width:5px;height:5px;border-radius:50%;
+  background:rgba(240,237,232,.28);
+  transition:all .35s cubic-bezier(.4,0,.2,1);
+  flex-shrink:0;
+}
+.ni:hover .ni-dot{background:var(--blush);transform:scale(1.5)}
+.ni.cur  .ni-dot{background:var(--cream);transform:scale(1.7);box-shadow:0 0 7px rgba(201,169,154,.5)}
+.nl{width:1px;height:14px;background:rgba(240,237,232,.1);margin-right:2px}
+
+/* ═════════════════════════════════════════
+   SEC 1 — WELCOME
+══════════════════════════════════════════ */
+#s1{align-items:flex-end;padding-bottom:130px}
+.sub-hint{
+  font-size:12px;letter-spacing:.32em;
+  color:var(--sage);margin-top:22px;
+  opacity:0;transition:opacity 1s ease;
+}
+.sub-hint.show{opacity:.6}
+
+/* ═════════════════════════════════════════
+   SEC 5 — SOP CLOCK
+══════════════════════════════════════════ */
+#s5 .cx{max-width:860px;display:flex;gap:52px;align-items:center;flex-wrap:wrap}
+.sop-text{flex:0 0 210px}
+#clock-wrap{flex:1;display:flex;justify-content:center}
+#sopc{
+  width:min(360px,44vw);
+  height:min(360px,44vw);
+}
+
+/* ═════════════════════════════════════════
+   SEC 6 — QUIZ
+══════════════════════════════════════════ */
+.qopts{display:flex;flex-direction:column;gap:12px;margin-top:26px}
+.qbtn{
+  font-family:var(--mono);font-size:13px;
+  letter-spacing:.07em;padding:13px 22px;
+  background:transparent;
+  border:1px solid rgba(240,237,232,.18);
+  color:rgba(240,237,232,.65);
+  cursor:pointer;text-align:left;
+  transition:all .3s ease;border-radius:1px;
+}
+.qbtn:hover{border-color:var(--blush);color:var(--cream)}
+.qbtn.ok{border-color:#7db89a;color:#7db89a;background:rgba(125,184,154,.07)}
+.qbtn.no{border-color:var(--rose);color:var(--rose);opacity:.45}
+.qans{
+  margin-top:18px;
+  font-size:12px;line-height:2.1;
+  color:var(--sage);letter-spacing:.05em;
+  min-height:52px;
+  opacity:0;transition:opacity .5s ease;
+}
+.qans.show{opacity:1}
+
+/* ═════════════════════════════════════════
+   SEC 7 — 终章
+══════════════════════════════════════════ */
+.drow{display:flex;gap:18px;margin-top:34px;flex-wrap:wrap}
+.dbtn{
+  font-family:var(--mono);font-size:12px;
+  letter-spacing:.2em;padding:12px 26px;
+  background:transparent;
+  border:1px solid rgba(168,181,162,.4);
+  color:var(--sage);cursor:pointer;
+  transition:all .3s ease;border-radius:1px;
+  text-transform:uppercase;
+}
+.dbtn:hover{background:rgba(168,181,162,.1);border-color:var(--sand);color:var(--sand)}
+
+/* ═════════════════════════════════════════
+   QR MODAL
+══════════════════════════════════════════ */
+#qrm{
+  display:none;position:fixed;inset:0;z-index:500;
+  align-items:center;justify-content:center;
+  background:rgba(26,28,30,.82);
+  backdrop-filter:blur(14px);
+}
+#qrm.open{display:flex}
+.qri{
+  position:relative;padding:44px;
+  border:1px solid rgba(240,237,232,.1);
+  background:rgba(40,44,50,.92);
+  text-align:center;max-width:300px;width:90%;
+}
+.qri img{
+  width:100%;max-width:210px;
+  display:block;margin:0 auto 22px;
+  border-radius:2px;
+}
+.qri-t{
+  font-size:11px;letter-spacing:.2em;
+  color:var(--sage);margin-bottom:18px;
+}
+.qrclose{
+  font-size:9.5px;letter-spacing:.22em;
+  color:rgba(240,237,232,.38);cursor:pointer;
+  text-transform:uppercase;border:none;background:none;
+  transition:color .2s;font-family:var(--mono);
+}
+.qrclose:hover{color:var(--cream)}
+
+/* ═════════════════════════════════════════
+   RESPONSIVE
+══════════════════════════════════════════ */
+@media(max-width:768px){
+  .sec{padding:60px 36px 60px 40px}
+  #tnav{right:14px}
+  #s5 .cx{flex-direction:column;gap:28px}
+  #sopc{width:270px;height:270px}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="ld-text">loading didi</div>
+  <div class="ld-track"><div class="ld-bar" id="lbar"></div></div>
+</div>
+
+<!-- PROGRESS -->
+<div id="prog"></div>
+
+<!-- VIDEO BG -->
+<div id="vbg">
+  <video id="vi"  loop muted playsinline preload="auto"><source src="intro-loop.mp4" type="video/mp4"/></video>
+  <video id="v1"       muted playsinline preload="auto"><source src="1.mp4" type="video/mp4"/></video>
+  <video id="v2"       muted playsinline preload="auto"><source src="2.mp4" type="video/mp4"/></video>
+  <video id="v3"       muted playsinline preload="auto"><source src="3.mp4" type="video/mp4"/></video>
+  <video id="v4"       muted playsinline preload="auto"><source src="4.mp4" type="video/mp4"/></video>
+  <video id="v5"       muted playsinline preload="auto"><source src="5.mp4" type="video/mp4"/></video>
+  <video id="v6"       muted playsinline preload="auto"><source src="6.mp4" type="video/mp4"/></video>
+  <video id="v7"       muted playsinline preload="auto"><source src="7.mp4" type="video/mp4"/></video>
+  <video id="vo"  loop muted playsinline preload="auto"><source src="outro-loop.mp4" type="video/mp4"/></video>
+</div>
+
+<!-- PARTICLES -->
+<div id="ptcl"></div>
+
+<!-- ══════════════════ SECTIONS ══════════════════ -->
+
+<!-- S1 · WELCOME -->
+<section class="sec" id="s1" data-idx="0">
+  <div class="cx">
+    <p class="lbl">Chapter I</p>
+    <h1 class="hed"><span class="tw" id="tw1"></span></h1>
+    <div class="bd" id="bd1" style="opacity:0">
+      <p>你好，我叫<span class="em">弟弟</span>。</p>
+    </div>
+    <p class="sub-hint" id="hint">— scroll to explore —</p>
+  </div>
+</section>
+
+<!-- S2 · 关于我 -->
+<section class="sec" id="s2" data-idx="1">
+  <div class="cx">
+    <p class="lbl">Chapter II &nbsp;·&nbsp; About Me</p>
+    <h2 class="hed"><span class="tw" id="tw2"></span></h2>
+    <div class="bd" id="bd2">
+      <p>我已经来到这个世界 <span class="em big-num" id="ddays">—</span> 天了，</p>
+      <p>也就是 <span class="em big-num" id="dyears">—</span> 岁了，</p>
+      <p>非要换算成人类的年纪就是 <span class="em big-num" id="dhuman">—</span> 岁了。</p>
+      <p style="margin-top:32px">好吧，<br/>其实这个生日也是 zzy 帮我定的。<br/>知道我生日的只有我妈了。</p>
+      <p>你问我妈在哪？<br/><span class="em">我也不知道。</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- S3 · 性格说明书 (tags removed per feedback) -->
+<section class="sec" id="s3" data-idx="2">
+  <div class="cx">
+    <p class="lbl">Chapter III &nbsp;·&nbsp; Personality Manual</p>
+    <h2 class="hed"><span class="tw" id="tw3"></span></h2>
+    <div class="bd" id="bd3">
+      <p>是的，假如你眼睛没问题<br/>也能看出来我是一个黑白花色的 <span class="em">田园猫</span>。</p>
+      <p>换成人话就是：我是<span class="em">奶牛猫</span>。</p>
+      <p>人们总是喜欢给我们的毛色贴标签，<br/>但其实我也是很粘人聪明的。</p>
+      <p>但是你要是想长时间抱着我——<br/><span class="em">错不起，我的对。</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- S4 · 西西弗斯 (quotes added, "2" enlarged) -->
+<section class="sec" id="s4" data-idx="3">
+  <div class="cx">
+    <p class="lbl">Chapter IV &nbsp;·&nbsp; Sisyphus</p>
+    <h2 class="hed"><span class="tw" id="tw4"></span></h2>
+    <div class="bd" id="bd4">
+      <p>在来到 zzy 家里之前，<br/>我的 <span class="em">"被退货"</span> 次数高达 <span class="em big-num">2</span> 次。</p>
+      <p>当然，我这么可爱，<br/>怎么会是我的错误。</p>
+      <p><span class="em2">第一次</span>：那个要养我的人没搞定他爸妈。<br/><span style="color:rgba(240,237,232,.45);font-size:.9em">（那就不要答应养啊！）</span></p>
+      <p><span class="em2">第二次</span>：我被他家原住民邦邦揍了。<br/><span style="color:rgba(240,237,232,.45);font-size:.9em">（黑人无语摊手）</span></p>
+      <p>不过还好，这里目前很不错，<br/>只要我叫两声就有<span class="em">香酥冻干</span>吃。</p>
+    </div>
+  </div>
+</section>
+
+<!-- S5 · Daily SOP -->
+<section class="sec" id="s5" data-idx="4">
+  <div class="cx" style="max-width:860px;display:flex;gap:52px;align-items:center;flex-wrap:wrap">
+    <div class="sop-text">
+      <p class="lbl">Chapter V &nbsp;·&nbsp; Daily SOP</p>
+      <h2 class="hed" style="font-size:clamp(22px,2.8vw,32px)"><span class="tw" id="tw5"></span></h2>
+      <div class="bd" id="bd5" style="font-size:12.5px">
+        <p>你好，如果你要找我，<br/>可以参考我的出勤日<br/>时间规划表，谢谢。</p>
+      </div>
+    </div>
+    <div id="clock-wrap">
+      <canvas id="sopc" width="360" height="360"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- S6 · 是真的吗？ -->
+<section class="sec" id="s6" data-idx="5">
+  <div class="cx">
+    <p class="lbl">Chapter VI &nbsp;·&nbsp; True or False ?</p>
+    <h2 class="hed"><span class="tw" id="tw6"></span></h2>
+    <div class="bd" id="bd6">
+      <p>下面关于我的事情里有 5 个句子，但是有 <span class="em">2 句是假的</span>。<br/>你猜是哪两句？请把你的答案发在公屏上。</p>
+    </div>
+    <div class="qopts" id="qopts">
+      <button class="qbtn" data-k="a">a.&ensp;我已经绝育了</button>
+      <button class="qbtn" data-k="b">b.&ensp;我是男猫来着的</button>
+      <button class="qbtn" data-k="c">c.&ensp;其实我是三花</button>
+      <button class="qbtn" data-k="d">d.&ensp;我不是 zzy 的小孩</button>
+      <button class="qbtn" data-k="e">e.&ensp;这里有两句话是假的</button>
+    </div>
+    <div class="qans" id="qans"></div>
+  </div>
+</section>
+
+<!-- S7 · 终章 -->
+<section class="sec" id="s7" data-idx="6">
+  <div class="cx">
+    <p class="lbl">Chapter VII &nbsp;·&nbsp; Fin</p>
+    <h2 class="hed"><span class="tw" id="tw7"></span></h2>
+    <div class="bd" id="bd7">
+      <p>好了，看完这些，<br/>你也能算一个了解<span class="em">弟弟</span>的人了。</p>
+      <p>我喜欢吃网易的现蒸猫粮。<br/><span style="font-size:10px;letter-spacing:.2em;color:rgba(240,237,232,.4)">（明示）</span></p>
+    </div>
+    <div class="drow">
+      <button class="dbtn" onclick="openQR('alipay.JPG','一粒猫粮')">一粒猫粮</button>
+      <button class="dbtn" onclick="openQR('alipay2.JPG','一把猫粮')">一把猫粮</button>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ TIMELINE NAV ══════════════════ -->
+<nav id="tnav">
+  <div class="ni" data-t="0"><span class="ni-lbl">Welcome</span><span class="ni-dot"></span></div>
+  <div class="nl"></div>
+  <div class="ni" data-t="1"><span class="ni-lbl">关于我</span><span class="ni-dot"></span></div>
+  <div class="nl"></div>
+  <div class="ni" data-t="2"><span class="ni-lbl">性格说明书</span><span class="ni-dot"></span></div>
+  <div class="nl"></div>
+  <div class="ni" data-t="3"><span class="ni-lbl">西西弗斯</span><span class="ni-dot"></span></div>
+  <div class="nl"></div>
+  <div class="ni" data-t="4"><span class="ni-lbl">Daily SOP</span><span class="ni-dot"></span></div>
+  <div class="nl"></div>
+  <div class="ni" data-t="5"><span class="ni-lbl">是真的吗</span><span class="ni-dot"></span></div>
+  <div class="nl"></div>
+  <div class="ni" data-t="6"><span class="ni-lbl">终章</span><span class="ni-dot"></span></div>
+</nav>
+
+<!-- ══════════════════ QR MODAL ══════════════════ -->
+<div id="qrm">
+  <div class="qri">
+    <p class="qri-t" id="qrt">扫码投喂</p>
+    <img id="qrimg" src="" alt="支付宝收款码"/>
+    <button class="qrclose" onclick="closeQR()">× close</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ─── constants ─── */
+const TOTAL = 7;
+const BIRTH = new Date('2021-03-21');
+
+/* Section index → primary video element id
+   s0 = intro-loop    s1…s5 = 1.mp4…5.mp4    s6 = outro-loop
+   v6 is used as the bridge before s6 (feedback #4)
+   v7 is a reserve bridge                                             */
+const VID_MAP   = ['vi','v1','v2','v3','v4','v5','vo'];
+const LOOP_SECS = new Set([0, 6]);
+
+/* typewriter headline texts */
+const TW_HEAD = [
+  'welcome！',
+  '关于我',
+  '性格说明书',
+  '“西西弗斯”',
+  'Daily SOP',
+  '是真的吗？',
+  '终章',
+];
+
+/* ─── state ─── */
+let cur        = -1;      // current section index
+let clockDone  = false;
+let quizDone   = false;
+let quizSel    = new Set();
+let twTimeouts = [];       // track pending typewriter timeouts
+let twSession   = 0;       // incremented on cancel, to abort stale writers
+let vidTimes   = {};       // saved currentTime per video id
+
+/* ─────────────────── LOADING ─────────────────── */
+(function(){
+  const bar = document.getElementById('lbar');
+  const ov  = document.getElementById('loading');
+  let p = 0;
+  const iv = setInterval(()=>{
+    p = Math.min(p + Math.random()*16 + 2, 100);
+    bar.style.width = p + '%';
+    if(p >= 100){
+      clearInterval(iv);
+      setTimeout(()=>{
+        ov.classList.add('out');
+        setTimeout(()=>ov.remove(), 900);
+        boot();
+      }, 350);
+    }
+  }, 90);
+})();
+
+/* ─────────────────── BOOT ─────────────────── */
+function boot(){
+  spawnParticles();
+  initNav();
+  initQuiz();
+  initObserver();
+  /* pre-play loop vids */
+  ['vi','vo'].forEach(id=>{
+    const v = document.getElementById(id);
+    v.muted = true; v.loop = true;
+    v.play().catch(()=>{});
+  });
+  activateSec(0);
+}
+
+/* ─────────────────── PARTICLES ─────────────────── */
+function spawnParticles(){
+  const layer = document.getElementById('ptcl');
+  const clrs = ['#a8b5a2','#c9a99a','#d4c5b0','#b2bec3','#c4a0a0'];
+  for(let i=0;i<18;i++){
+    const d = document.createElement('div');
+    d.className = 'pt';
+    const sz = Math.random()*2.5+.8;
+    d.style.cssText =
+      `width:${sz}px;height:${sz}px;` +
+      `left:${Math.random()*100}%;` +
+      `background:${clrs[i%clrs.length]};` +
+      `animation-duration:${Math.random()*28+18}s;` +
+      `animation-delay:${Math.random()*-45}s;`;
+    layer.appendChild(d);
+  }
+}
+
+/* ═════════════════════════════════════════
+   VIDEO ENGINE
+   ═════════════════════════════════════════
+   Rules:
+   - Forward scroll: play video from saved time (or 0)
+   - Backward scroll: seek to near-end and play forward
+     (true reverse is impossible in HTML5; we fake it by
+     resuming from where the viewer last saw it)
+   - s6 (终章): play v7 first as transition, then switch to vo
+══════════════════════════════════════════ */
+let outroPending = false;   // v7→vo handover in progress
+
+function switchVid(idx, direction){
+  /* save currentTime of currently active video */
+  const prevId = VID_MAP[cur] || null;
+  if(prevId){
+    const prevEl = document.getElementById(prevId);
+    if(prevEl){
+      vidTimes[prevId] = prevEl.currentTime;
+    }
+  }
+
+  /* special: s6 transition via v7 then vo (feedback #4) */
+  if(idx === 6){
+    playWithTransition('v7', 'vo');
+    return;
+  }
+  if(outroPending){
+    outroPending = false;  // cancel pending handover if user scrolls away
+  }
+
+  const newId  = VID_MAP[idx];
+  const newEl  = document.getElementById(newId);
+  const allVids = document.querySelectorAll('#vbg video');
+
+  /* crossfade: fade out non-active vids */
+  allVids.forEach(v=>{ if(v.id !== newId) v.classList.remove('on'); });
+
+  if(LOOP_SECS.has(idx)){
+    newEl.loop = true;
+    /* resume loop video from saved time (or 0) */
+    if(vidTimes[newId] !== undefined && vidTimes[newId] < (newEl.duration || 999)){
+      newEl.currentTime = vidTimes[newId];
+    } else {
+      newEl.currentTime = 0;
+    }
+    newEl.play().catch(()=>{});
+  } else {
+    newEl.loop = false;
+    if(direction === -1 && vidTimes[newId] !== undefined){
+      /* going back: seek a few seconds earlier for a "reverse" feel */
+      const target = Math.max(0, vidTimes[newId] - 3);
+      newEl.currentTime = target;
+    } else {
+      newEl.currentTime = 0;
+    }
+    newEl.play().catch(()=>{});
+  }
+  newEl.classList.add('on');
+}
+
+/* Play bridge video first, then switch to loop video (feedback #4) */
+function playWithTransition(bridgeId, loopId){
+  const allVids = document.querySelectorAll('#vbg video');
+  allVids.forEach(v=>{ if(v.id !== bridgeId) v.classList.remove('on'); });
+
+  const bridge = document.getElementById(bridgeId);
+  const loop   = document.getElementById(loopId);
+  outroPending = true;
+
+  bridge.loop = false;
+  bridge.currentTime = 0;
+  bridge.classList.add('on');
+  bridge.play().catch(()=>{});
+
+  /* when bridge ends, crossfade to loop */
+  bridge.onended = ()=>{
+    if(!outroPending) return;   // user scrolled away
+    outroPending = false;
+    allVids.forEach(v=>{ if(v.id !== loopId) v.classList.remove('on'); });
+    loop.loop = true;
+    loop.currentTime = 0;
+    loop.classList.add('on');
+    loop.play().catch(()=>{});
+  };
+}
+
+/* ═════════════════════════════════════════
+   TYPEWRITER SYSTEM
+   ═════════════════════════════════════════
+   - Headline: character-by-character (with blinking cursor)
+   - Body: character-by-character using invisible spans
+     that fade in sequentially (preserves DOM structure)
+
+   Speed: total ~4 s per section
+   Average chars across headline+body ≈ 120-180
+   → ~22-30 ms/char  →  we use 28 ms/char
+════════════════════════════════════════ */
+const TW_SPEED = 30;   // ms per character (≈4 s for 135 chars)
+
+/* Cancel any ongoing typewriter; bumps session to abort stale writers */
+function cancelTW(){
+  twSession++;
+  twTimeouts.forEach(t=>clearTimeout(t));
+  twTimeouts = [];
+}
+
+/* Typewrite plain text into an element, character by character.
+   Aborts cleanly when twSession changes. */
+function typeText(el, text, speed){
+  const sess = twSession;
+  return new Promise(resolve=>{
+    el.textContent = '';
+    let i = 0;
+    function tick(){
+      if(twSession !== sess){ resolve(); return; }
+      if(i >= text.length){ resolve(); return; }
+      el.textContent += text[i++];
+      twTimeouts.push(setTimeout(tick, speed));
+    }
+    tick();
+  });
+}
+
+/* Typewrite HTML content into an element, character by character,
+   preserving the original HTML structure.
+   Approach: wrap every character in a <span class="cw"> with opacity:0,
+   then fade spans in sequentially.                               */
+function prepChars(el){
+  /* Recursively wrap every character text node */
+  const walk = (node) => {
+    if(node.nodeType === Node.TEXT_NODE){
+      const txt = node.textContent;
+      const frag = document.createDocumentFragment();
+      for(const ch of txt){
+        const span = document.createElement('span');
+        span.className = 'cw';
+        span.textContent = ch === ' ' ? '\u00a0' : ch;
+        frag.appendChild(span);
+      }
+      node.parentNode.replaceChild(frag, node);
+    } else if(node.nodeType === Node.ELEMENT_NODE){
+      /* skip already-processed */
+      if(node.classList && node.classList.contains('cw')) return;
+      Array.from(node.childNodes).forEach(walk);
+    }
+  };
+  Array.from(el.childNodes).forEach(walk);
+}
+
+async function typewriteHTML(el, speed){
+  /* First: save original HTML and prepare char spans */
+  if(el.dataset.twDone !== '1'){
+    el.dataset.origHTML = el.innerHTML;
+    prepChars(el);
+    el.dataset.twDone = '1';
+  }
+
+  const sess  = twSession;
+  const spans = el.querySelectorAll('.cw');
+  /* reset all to invisible */
+  spans.forEach(s => s.style.opacity = '0');
+
+  /* animate spans sequentially */
+  return new Promise(resolve=>{
+    let i = 0;
+    function tick(){
+      if(twSession !== sess){ resolve(); return; }
+      if(i >= spans.length){ resolve(); return; }
+      spans[i].style.opacity = '1';
+      i++;
+      twTimeouts.push(setTimeout(tick, speed));
+    }
+    tick();
+  });
+}
+
+/* Full section animation:
+   1. Typewrite headline
+   2. Then typewrite each <p> in body sequentially
+   3. After all done → add cursor blink briefly, then remove
+   Total time target: ~4 s                                              */
+async function animateSection(idx){
+  cancelTW();                 // bumps twSession
+  const sess = twSession;      // capture our session
+
+  const twEl  = document.getElementById(`tw${idx+1}`);
+  const bdEl  = document.getElementById(`bd${idx+1}`);
+  const headText = TW_HEAD[idx] || '';
+
+  /* ── Step 1: typewrite headline ── */
+  twEl.textContent = '';
+  twEl.classList.add('tw-cursor');
+
+  await typeText(twEl, headText, TW_SPEED);
+  if(twSession !== sess) return;
+
+  /* remove cursor after a short pause */
+  await new Promise(r=>{ twTimeouts.push(setTimeout(r, 900)); });
+  if(twSession !== sess) return;
+  twEl.classList.remove('tw-cursor');
+
+  /* ── Step 2: typewrite body paragraphs ── */
+  if(bdEl){
+    bdEl.style.opacity = '1';
+    const paras = bdEl.querySelectorAll('p');
+    for(const p of paras){
+      p.style.opacity = '1';
+      await typewriteHTML(p, TW_SPEED);
+      if(twSession !== sess) return;
+    }
+  }
+
+  /* section-specific UI tweaks after animation */
+  if(twSession !== sess) return;
+  if(idx === 0){
+    document.getElementById('hint').classList.add('show');
+  }
+}
+
+/* ═════════════════════════════════════════
+   AGE CALC
+════════════════════════════════════════ */
+function calcAge(){
+  const now = new Date();
+  const days = Math.floor((now - BIRTH) / 86400000);
+  const yrs  = (days/365).toFixed(1);
+  const human = Math.round(parseFloat(yrs)*7);
+  document.getElementById('ddays').textContent  = days.toLocaleString();
+  document.getElementById('dyears').textContent = yrs;
+  document.getElementById('dhuman').textContent = human;
+}
+
+/* ═════════════════════════════════════════
+   SECTION ACTIVATION
+════════════════════════════════════════ */
+function activateSec(idx, direction){
+  if(idx === cur) return;
+  cur = idx;
+
+  /* nav dots */
+  document.querySelectorAll('.ni').forEach((el,i)=>{
+    el.classList.toggle('cur', i===idx);
+  });
+
+  /* progress bar */
+  document.getElementById('prog').style.width = (idx/(TOTAL-1)*100)+'%';
+
+  /* switch video */
+  switchVid(idx, direction);
+
+  /* animate content */
+  const sec = document.querySelector(`[data-idx="${idx}"]`);
+  if(!sec) return;
+  const cx = sec.querySelector('.cx');
+  if(cx){
+    cx.classList.remove('vis');
+    requestAnimationFrame(()=>{
+      requestAnimationFrame(()=>{
+        cx.classList.add('vis');
+      });
+    });
+  }
+
+  /* trigger section-specific animations */
+  animateSection(idx);
+
+  if(idx === 1) calcAge();
+  if(idx === 4 && !clockDone){ drawClock(); clockDone = true; }
+}
+
+/* ═════════════════════════════════════════
+   SCROLL OBSERVER  (+ direction tracking)
+════════════════════════════════════════ */
+let lastScrollY = 0;
+
+function initObserver(){
+  lastScrollY = window.scrollY;
+  const secs = document.querySelectorAll('.sec');
+  const obs = new IntersectionObserver(entries=>{
+    entries.forEach(e=>{
+      if(e.isIntersecting && e.intersectionRatio >= 0.5){
+        const idx = parseInt(e.target.dataset.idx);
+        const dir = window.scrollY > lastScrollY ? 1 : -1;
+        lastScrollY = window.scrollY;
+        activateSec(idx, dir);
+      }
+    });
+  },{ threshold:0.5 });
+  secs.forEach(s=>obs.observe(s));
+}
+
+/* ═════════════════════════════════════════
+   NAV CLICK
+════════════════════════════════════════ */
+function initNav(){
+  document.querySelectorAll('.ni').forEach(el=>{
+    el.addEventListener('click',()=>{
+      const t = parseInt(el.dataset.t);
+      const sec = document.querySelector(`[data-idx="${t}"]`);
+      if(sec) sec.scrollIntoView({behavior:'smooth'});
+    });
+  });
+}
+
+/* ═════════════════════════════════════════
+   QUIZ
+════════════════════════════════════════ */
+const CORRECT = new Set(['b','c']);
+const ANS_TXT = {
+  b:'b. 我虽然叫弟弟，但是是女猫 🐱',
+  c:'c. 没错，我说了我是奶牛猫，弟弟不会骗你 🐄',
+};
+
+function initQuiz(){
+  document.querySelectorAll('.qbtn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      if(quizDone) return;
+      const k = btn.dataset.k;
+      if(quizSel.has(k)){
+        quizSel.delete(k);
+        btn.style.cssText = '';
+      } else {
+        quizSel.add(k);
+        btn.style.borderColor = 'var(--sand)';
+        btn.style.color = 'var(--sand)';
+      }
+      if(quizSel.size === 2) revealQuiz();
+    });
+  });
+}
+
+function revealQuiz(){
+  quizDone = true;
+  document.querySelectorAll('.qbtn').forEach(btn=>{
+    const k = btn.dataset.k;
+    const isCorrect = CORRECT.has(k);
+    if(isCorrect){
+      btn.classList.add('ok');
+    } else if(quizSel.has(k)){
+      btn.classList.add('no');
+    }
+  });
+  const correctHits = [...quizSel].filter(k=>CORRECT.has(k)).length;
+  const prefix = correctHits === 2 ? '✓ 答对啦！答案是：' : '答案是：';
+  const ans = document.getElementById('qans');
+  ans.innerHTML = `${prefix}<br/>${ANS_TXT.b}<br/>${ANS_TXT.c}`;
+  ans.classList.add('show');
+}
+
+/* ═════════════════════════════════════════
+   QR MODAL
+════════════════════════════════════════ */
+function openQR(src,title){
+  document.getElementById('qrimg').src = src;
+  document.getElementById('qrt').textContent = `扫码投喂 · ${title}`;
+  document.getElementById('qrm').classList.add('open');
+}
+function closeQR(){
+  document.getElementById('qrm').classList.remove('open');
+}
+document.getElementById('qrm').addEventListener('click',function(e){
+  if(e.target===this) closeQR();
+});
+
+/* ═════════════════════════════════════════
+   SOP CLOCK (Canvas)
+════════════════════════════════════════ */
+function drawClock(){
+  const canvas = document.getElementById('sopc');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2;
+  const R  = W * 0.365;
+
+  const h2r = h => (h/24)*Math.PI*2 - Math.PI/2;
+
+  const segs = [
+    { s:5.5,   e:6,     c:'#c9a99a', desc:'起来吃饭'   },
+    { s:6,     e:10,    c:'#a8b5a2', desc:'深度长睡'   },
+    { s:10,    e:10.17, c:'#d4c5b0', desc:'浅醒摸鱼'   },
+    { s:10.17, e:14.5,  c:'#b2bec3', desc:'日光午睡'   },
+    { s:14.5,  e:14.83, c:'#c4a0a0', desc:'短暂活动'   },
+    { s:14.83, e:18.33, c:'#9ba8b0', desc:'午后回笼'   },
+    { s:18.33, e:19,    c:'#d4c5b0', desc:'傍晚干饭'   },
+    { s:19,    e:22,    c:'#cdd0d4', desc:'慵懒小憩'   },
+    { s:22,    e:22.08, c:'#b2bec3', desc:'睡前洗漱'   },
+    { s:22.08, e:29.5,  c:'#8c9196', desc:'整夜安眠'   },
+  ];
+
+  ctx.clearRect(0,0,W,H);
+
+  /* outer glow ring */
+  ctx.beginPath();
+  ctx.arc(cx,cy,R+28,0,Math.PI*2);
+  ctx.fillStyle='rgba(26,28,30,.55)';
+  ctx.fill();
+
+  /* segments (handles midnight wrap) */
+  segs.forEach(sg=>{
+    const startA = h2r(sg.s);
+    const rawEnd = h2r(sg.e % 24);
+    const endA   = sg.e > 24 ? rawEnd + Math.PI*2 : rawEnd;
+
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,R, startA, endA);
+    ctx.closePath();
+    ctx.fillStyle = sg.c;
+    ctx.globalAlpha = 0.7;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,R, startA, endA);
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(26,28,30,.35)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  });
+
+  /* center hole */
+  ctx.beginPath();
+  ctx.arc(cx,cy,R*0.34,0,Math.PI*2);
+  ctx.fillStyle='rgba(26,28,30,.88)';
+  ctx.fill();
+
+  /* center text */
+  ctx.font = `bold 12px var(--mono, 'Courier New')`;
+  ctx.fillStyle='rgba(240,237,232,.6)';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillText('DiDi', cx, cy-8);
+  ctx.font=`10px var(--mono,'Courier New')`;
+  ctx.fillStyle='rgba(240,237,232,.35)';
+  ctx.fillText('24 h', cx, cy+8);
+
+  /* hour ticks */
+  for(let h=0;h<24;h++){
+    const a = h2r(h);
+    const isMaj = h%6===0;
+    const isMid = h%3===0 && !isMaj;
+    if(!isMaj && !isMid){
+      const r1=R+2, r2=R+6;
+      ctx.beginPath();
+      ctx.moveTo(cx+r1*Math.cos(a),cy+r1*Math.sin(a));
+      ctx.lineTo(cx+r2*Math.cos(a),cy+r2*Math.sin(a));
+      ctx.strokeStyle='rgba(240,237,232,.12)';
+      ctx.lineWidth=0.5;
+      ctx.stroke();
+      continue;
+    }
+    const r1=R+2;
+    const r2=R+(isMaj?18:11);
+    ctx.beginPath();
+    ctx.moveTo(cx+r1*Math.cos(a),cy+r1*Math.sin(a));
+    ctx.lineTo(cx+r2*Math.cos(a),cy+r2*Math.sin(a));
+    ctx.strokeStyle=isMaj?'rgba(240,237,232,.55)':'rgba(240,237,232,.22)';
+    ctx.lineWidth=isMaj?1.2:.6;
+    ctx.stroke();
+
+    if(isMaj){
+      const lr=R+29;
+      ctx.font=`9.5px var(--mono,'Courier New')`;
+      ctx.fillStyle='rgba(240,237,232,.45)';
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(`${h}:00`, cx+lr*Math.cos(a), cy+lr*Math.sin(a));
+    }
+  }
+
+  /* segment labels (rotated) */
+  segs.forEach(sg=>{
+    const mid = (sg.s + Math.min(sg.e, sg.s+24))/2;
+    const ma = h2r(mid > 24 ? mid-24 : mid);
+    const lr = R+46;
+    ctx.save();
+    ctx.translate(cx+lr*Math.cos(ma), cy+lr*Math.sin(ma));
+    ctx.rotate(ma + Math.PI/2);
+    ctx.font=`8px var(--mono,'Courier New')`;
+    ctx.fillStyle='rgba(240,237,232,.38)';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(sg.desc, 0, 0);
+    ctx.restore();
+  });
+
+  /* current time hand */
+  const now = new Date();
+  const nh = now.getHours() + now.getMinutes()/60;
+  const na = h2r(nh);
+  ctx.beginPath();
+  ctx.moveTo(cx,cy);
+  ctx.lineTo(cx+R*.88*Math.cos(na), cy+R*.88*Math.sin(na));
+  ctx.strokeStyle='rgba(240,237,232,.85)';
+  ctx.lineWidth=1.5;
+  ctx.lineCap='round';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx+R*.88*Math.cos(na), cy+R*.88*Math.sin(na), 3, 0, Math.PI*2);
+  ctx.fillStyle='var(--cream)';
+  ctx.fill();
+
+  /* center pin */
+  ctx.beginPath();
+  ctx.arc(cx,cy,4,0,Math.PI*2);
+  ctx.fillStyle='rgba(240,237,232,.6)';
+  ctx.fill();
+}
+</script>
+</body>
+</html>
